@@ -5,6 +5,7 @@ on:
     branches: [ main ]
   pull_request:
     branches: [ main ]
+  workflow_dispatch:
 
 env:
   AZURE_RESOURCE_GROUP: rg-healthcloud-prod
@@ -16,14 +17,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
+
       - name: Run API & Security Unit Tests
         working-directory: app/backend
         run: npm test
 
-  build-and-deploy:
+      - name: Verify Serverless API Adapter Syntax
+        run: node -c api/index.js
+
+  build-and-deploy-azure:
     needs: test-and-scan
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -33,7 +39,22 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Check Azure Credentials
+        id: azure-check
+        env:
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+        run: |
+          if [ -n "$AZURE_CLIENT_ID" ] && [ -n "$AZURE_TENANT_ID" ] && [ -n "$AZURE_SUBSCRIPTION_ID" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "Azure OIDC secrets not configured yet — skipping ACR/AKS deploy step."
+          fi
+
       - name: Azure Login (OIDC Federated Credentials)
+        if: steps.azure-check.outputs.configured == 'true'
         uses: azure/login@v2
         with:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
@@ -41,11 +62,13 @@ jobs:
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
       - name: Build & Push Images to ACR
+        if: steps.azure-check.outputs.configured == 'true'
         run: |
           az acr build --registry $ACR_NAME --image healthcare-backend:${{ github.sha }} app/backend
           az acr build --registry $ACR_NAME --image healthcare-frontend:${{ github.sha }} app/frontend
 
       - name: Deploy to AKS
+        if: steps.azure-check.outputs.configured == 'true'
         run: |
           az aks get-credentials -g $AZURE_RESOURCE_GROUP -n $AKS_CLUSTER_NAME --overwrite-existing
           kubectl apply -f k8s/namespace.yaml
