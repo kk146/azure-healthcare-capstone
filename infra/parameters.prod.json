@@ -1,0 +1,15 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "location": { "value": "eastus" },
+    "drLocation": { "value": "westus2" },
+    "prefix": { "value": "healthcloud" },
+    "env": { "value": "prod" },
+    "sqlAdminLogin": { "value": "hcadmin" },
+    "sqlAdminPassword": { "value": "REPLACE_WITH_KEYVAULT_SECRET" },
+    "enableDdosProtection": { "value": false },
+    "monthlyBudgetUsd": { "value": 2500 },
+    "alertEmail": { "value": "cloud-ops@healthcloud.org" }
+  }
+}

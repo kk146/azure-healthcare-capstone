@@ -1,0 +1,33 @@
+version: "3.9"
+
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: healthcloud-redis
+    ports:
+      - "6379:6379"
+
+  healthcare-backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: healthcloud-backend
+    environment:
+      PORT: "3000"
+      REDIS_URL: "redis://redis:6379"
+      KEY_VAULT_MASTER_SECRET: "local-dev-kv-secret-change-in-prod"
+      JWT_SECRET: "local-dev-jwt-secret-change-in-prod"
+    ports:
+      - "3000:3000"
+    depends_on:
+      - redis
+
+  healthcare-frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: healthcloud-frontend
+    ports:
+      - "8080:80"
+    depends_on:
+      - healthcare-backend

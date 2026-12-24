@@ -1,0 +1,56 @@
+name: Azure Healthcare CI/CD (ACR + AKS)
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+env:
+  AZURE_RESOURCE_GROUP: rg-healthcloud-prod
+  AKS_CLUSTER_NAME: aks-healthcloud-prod
+  ACR_NAME: acrhealthcloudprod
+
+jobs:
+  test-and-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Run API & Security Unit Tests
+        working-directory: app/backend
+        run: npm test
+
+  build-and-deploy:
+    needs: test-and-scan
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Azure Login (OIDC Federated Credentials)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Build & Push Images to ACR
+        run: |
+          az acr build --registry $ACR_NAME --image healthcare-backend:${{ github.sha }} app/backend
+          az acr build --registry $ACR_NAME --image healthcare-frontend:${{ github.sha }} app/frontend
+
+      - name: Deploy to AKS
+        run: |
+          az aks get-credentials -g $AZURE_RESOURCE_GROUP -n $AKS_CLUSTER_NAME --overwrite-existing
+          kubectl apply -f k8s/namespace.yaml
+          kubectl apply -f k8s/network-policy.yaml
+          sed "s|<ACR_NAME>.azurecr.io/healthcare-backend:v1|$ACR_NAME.azurecr.io/healthcare-backend:${{ github.sha }}|g" k8s/backend-deployment.yaml | kubectl apply -f -
+          sed "s|<ACR_NAME>.azurecr.io/healthcare-frontend:v1|$ACR_NAME.azurecr.io/healthcare-frontend:${{ github.sha }}|g" k8s/frontend-deployment.yaml | kubectl apply -f -
+          kubectl apply -f k8s/ingress.yaml
+          kubectl rollout status deployment/healthcare-backend -n healthcare --timeout=180s

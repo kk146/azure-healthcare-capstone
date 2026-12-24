@@ -1,0 +1,24 @@
+{
+  "name": "azure-healthcare-backend",
+  "version": "1.0.0",
+  "description": "Cloud-native Healthcare Management System API designed for Azure AKS, Azure SQL (TDE), Redis Cache, Key Vault, and Microsoft Entra ID (Azure AD).",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "node test/api.test.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "keywords": [
+    "azure",
+    "healthcare",
+    "ehr",
+    "hipaa",
+    "gdpr",
+    "aks",
+    "rbac"
+  ],
+  "license": "MIT"
+}
