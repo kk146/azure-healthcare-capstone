@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Azure HealthCloud — Secure Healthcare Management Portal</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo-dot"></span>
+      <div>
+        <h1>Azure HealthCloud</h1>
+        <p class="subtitle">HIPAA &amp; GDPR Compliant Healthcare Management System</p>
+      </div>
+    </div>
+    <div style="display:flex;align-items:center;gap:12px;">
+      <a href="/report.html" target="_blank" class="btn btn-ghost" style="text-decoration:none;">Capstone Report (PDF)</a>
+      <div id="userBadge" class="user-badge hidden">
+        <span id="userRolePill" class="role-pill"></span>
+        <span id="userNameLabel"></span>
+        <button id="logoutBtn" class="btn btn-ghost">Sign Out</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Auth Section -->
+    <section id="authSection" class="auth-grid">
+      <div class="card">
+        <h2>Sign In via Microsoft Entra ID (OAuth 2.0 / OIDC)</h2>
+        <p class="muted">Doctors and Administrators enforce Multi-Factor Authentication (MFA).</p>
+        <div class="quick-roles">
+          <button type="button" class="btn btn-outline" data-demo="patient">Demo Patient</button>
+          <button type="button" class="btn btn-outline" data-demo="doctor">Demo Doctor (MFA)</button>
+          <button type="button" class="btn btn-outline" data-demo="admin">Demo Admin (MFA)</button>
+        </div>
+        <form id="loginForm" class="stack">
+          <label>Email
+            <input type="email" id="loginEmail" required placeholder="patient@healthcloud.demo" />
+          </label>
+          <label>Password
+            <input type="password" id="loginPassword" required placeholder="Enter password" />
+          </label>
+          <label id="mfaField" class="hidden">MFA One-Time Passcode (Demo: 123456)
+            <input type="text" id="loginMfa" placeholder="123456" />
+          </label>
+          <button type="submit" class="btn btn-primary">Authenticate</button>
+          <p id="loginError" class="error-msg"></p>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2>New Patient / Doctor Registration</h2>
+        <p class="muted">Create a new account protected by Azure AD RBAC &amp; scrypt hashing.</p>
+        <form id="registerForm" class="stack">
+          <label>Full Name
+            <input type="text" id="regName" required placeholder="Priya Nair" />
+          </label>
+          <label>Email
+            <input type="email" id="regEmail" required placeholder="priya@example.com" />
+          </label>
+          <label>Password
+            <input type="password" id="regPassword" required minlength="6" placeholder="Min 6 chars" />
+          </label>
+          <label>Role
+            <select id="regRole">
+              <option value="patient">Patient</option>
+              <option value="doctor">Doctor (MFA Enforced)</option>
+            </select>
+          </label>
+          <button type="submit" class="btn btn-secondary">Register Account</button>
+          <p id="regMessage" class="info-msg"></p>
+        </form>
+      </div>
+    </section>
+
+    <!-- Dashboard Section -->
+    <section id="dashboardSection" class="hidden">
+      <div class="status-strip" id="azureStatusStrip"></div>
+
+      <nav class="tabs">
+        <button class="tab active" data-tab="appointments">Appointments</button>
+        <button class="tab" data-tab="ehr">EHR (Encrypted PHI)</button>
+        <button class="tab" data-tab="prescriptions">Digital Prescriptions</button>
+        <button class="tab admin-only hidden" data-tab="audit">HIPAA Audit Trail</button>
+      </nav>
+
+      <!-- Appointments Tab -->
+      <div id="tab-appointments" class="tab-panel">
+        <div class="panel-grid">
+          <div class="card" id="bookAptCard">
+            <h3>Book Appointment</h3>
+            <form id="bookAptForm" class="stack">
+              <label>Select Doctor
+                <select id="aptDoctor" required></select>
+              </label>
+              <label>Date &amp; Time
+                <input type="datetime-local" id="aptDateTime" required />
+              </label>
+              <label>Reason for Visit
+                <input type="text" id="aptReason" required placeholder="e.g., Routine checkup" />
+              </label>
+              <button type="submit" class="btn btn-primary">Confirm Booking</button>
+            </form>
+          </div>
+          <div class="card">
+            <h3>Scheduled Appointments</h3>
+            <div id="appointmentsList" class="list"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- EHR Tab -->
+      <div id="tab-ehr" class="tab-panel hidden">
+        <div class="panel-grid">
+          <div class="card doctor-only hidden">
+            <h3>Add Encrypted EHR Record</h3>
+            <p class="muted">PHI is encrypted with AES-256-GCM (Azure Key Vault CMK) prior to storage.</p>
+            <form id="ehrForm" class="stack">
+              <label>Patient ID
+                <input type="text" id="ehrPatientId" value="pat-101" required />
+              </label>
+              <label>Category
+                <input type="text" id="ehrCategory" value="Clinical Consultation" required />
+              </label>
+              <label>Diagnosis (ICD-10)
+                <input type="text" id="ehrDiagnosis" required placeholder="e.g., Acute Bronchitis (J20.9)" />
+              </label>
+              <label>Clinical Notes
+                <textarea id="ehrNotes" rows="3" placeholder="Observations and care plan..."></textarea>
+              </label>
+              <button type="submit" class="btn btn-primary">Encrypt &amp; Save EHR</button>
+            </form>
+          </div>
+          <div class="card">
+            <h3>Electronic Health Records</h3>
+            <div id="ehrList" class="list"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Prescriptions Tab -->
+      <div id="tab-prescriptions" class="tab-panel hidden">
+        <div class="panel-grid">
+          <div class="card doctor-only hidden">
+            <h3>Issue Digital Prescription</h3>
+            <p class="muted">Digitally signed with SHA-256 / Azure Key Vault RSA key.</p>
+            <form id="rxForm" class="stack">
+              <label>Patient ID
+                <input type="text" id="rxPatientId" value="pat-101" required />
+              </label>
+              <label>Medication
+                <input type="text" id="rxMedication" required placeholder="e.g., Metformin 500mg" />
+              </label>
+              <label>Dosage Instructions
+                <input type="text" id="rxDosage" required placeholder="1 tablet twice daily with meals" />
+              </label>
+              <label>Duration
+                <input type="text" id="rxDuration" value="30 days" />
+              </label>
+              <button type="submit" class="btn btn-primary">Sign &amp; Issue Rx</button>
+            </form>
+          </div>
+          <div class="card">
+            <h3>Digital Prescriptions</h3>
+            <div id="rxList" class="list"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Audit Tab (Admin Only) -->
+      <div id="tab-audit" class="tab-panel hidden">
+        <div class="card">
+          <h3>HIPAA / GDPR Security Audit Trail (Azure Monitor Stream)</h3>
+          <div id="auditList" class="list"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
